@@ -7,6 +7,8 @@
 
 Każdy wpis ma własny licznik i wiadomość. Po upływie ustawionego czasu bot pinguje wybrane osoby i co godzinę zastępuje poprzedni ping tego wpisu. Każdy użytkownik z dostępem do wiadomości może kliknąć **Zrenderowano**. Bot podaje na kanale, kto ukończył render i jaka była jego nazwa, usuwa ping i odlicza od początku czas ustawiony w panelu. SQLite zachowuje konfigurację, liczniki i identyfikatory wiadomości po restarcie.
 
+Aby trwale usunąć przypomnienie, użyj `/render-usun`, wybierz wpis z listy i uruchom komendę. Możesz wpisać fragment nazwy, żeby zawęzić listę. Bot zatrzyma licznik i usunie bieżący ping tego wpisu. Komenda wymaga domyślnie uprawnienia **Zarządzanie serwerem**.
+
 ## Uruchomienie na VPS z Linuksem
 
 Skopiuj pliki do katalogu projektu. Wymagany jest Python 3.10 lub nowszy z modułem `venv`. Uruchom polecenia z katalogu projektu:

@@ -195,9 +195,9 @@ class RecipientsView(discord.ui.View):
         due_at = int(time.time()) + self.interval_seconds
         with self.bot.db:
             self.bot.db.execute("""
-                INSERT INTO reminders (guild_id, name, interval_seconds, user_ids, due_at)
-                VALUES (?, ?, ?, ?, ?)
-            """, (interaction.guild_id, self.name, self.interval_seconds,
+                INSERT INTO reminders (id, guild_id, name, interval_seconds, user_ids, due_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (interaction.id, interaction.guild_id, self.name, self.interval_seconds,
                   json.dumps([user.id for user in select.values]), due_at))
         self.saved = True
         self.stop()
@@ -271,6 +271,50 @@ def create_bot(database):
             await interaction.response.send_message("Najpierw ustaw kanał komendą /render-kanal.", ephemeral=True)
             return
         await interaction.response.send_message("Przypomnienia o renderach", view=PanelView(bot), ephemeral=True)
+
+    @bot.tree.command(name="render-usun", description="Usuń wybrane przypomnienie o renderze")
+    @app_commands.guild_only()
+    @app_commands.default_permissions(manage_guild=True)
+    @app_commands.describe(przypomnienie="Wybierz przypomnienie z listy lub wyszukaj po nazwie")
+    async def remove_reminder(interaction: discord.Interaction, przypomnienie: str):
+        if not przypomnienie.isascii() or not przypomnienie.isdecimal() or len(przypomnienie) > 19:
+            await interaction.response.send_message("Wybierz przypomnienie z listy.", ephemeral=True)
+            return
+        reminder_id = int(przypomnienie)
+        if reminder_id > 2**63 - 1:
+            await interaction.response.send_message("Wybierz przypomnienie z listy.", ephemeral=True)
+            return
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        async with bot.lock:
+            reminder = bot.db.execute(
+                "SELECT * FROM reminders WHERE guild_id = ? AND id = ?", (interaction.guild_id, reminder_id)
+            ).fetchone()
+            if reminder is not None:
+                with bot.db:
+                    bot.queue_deletion(reminder)
+                    bot.db.execute("DELETE FROM reminders WHERE id = ?", (reminder_id,))
+        if reminder is None:
+            await interaction.followup.send("Tego przypomnienia już nie ma na tym serwerze.", ephemeral=True)
+            return
+        await interaction.followup.send(f"Usunięto **{display_name(reminder['name'])}**.", ephemeral=True)
+
+    @remove_reminder.autocomplete("przypomnienie")
+    async def reminder_choices(interaction: discord.Interaction, current: str):
+        query = current.strip().casefold()
+        reminders = bot.db.execute(
+            "SELECT id, name FROM reminders WHERE guild_id = ? ORDER BY name, id", (interaction.guild_id,)
+        )
+        choices = []
+        for reminder in reminders:
+            reminder_id = str(reminder["id"])
+            name = reminder["name"]
+            if query not in name.casefold() and query not in reminder_id:
+                continue
+            suffix = f" · #{reminder_id}"
+            choices.append(app_commands.Choice(name=name[:100 - len(suffix)] + suffix, value=reminder_id))
+            if len(choices) == 25:
+                break
+        return choices
 
     return bot
 
